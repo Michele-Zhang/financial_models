@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CapEx Depreciation Model</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: #22222e;
+    --accent: #00e5a0;
+    --accent2: #5b6af5;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 40px 24px;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+  }
+
+  .container { max-width: 1600px; margin: 0 auto; }
+
+  /* ── Input table ── */
+  .input-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 32px;
+    overflow-x: auto;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 18px;
+  }
+
+  .input-table {
+    border-collapse: collapse;
+    min-width: 900px;
+    width: 100%;
+  }
+
+  .input-table th {
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 6px 10px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .input-table th.left { text-align: left; }
+
+  .input-table td {
+    padding: 5px 6px;
+    vertical-align: middle;
+  }
+
+  .input-table td.row-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 5px 12px 5px 4px;
+    white-space: nowrap;
+    width: 80px;
+  }
+
+  .input-table tbody tr {
+    border-bottom: 1px solid #17171f;
+  }
+
+  .input-table tbody tr:last-child { border-bottom: none; }
+
+  /* fixed-width columns */
+  .col-name  { min-width: 140px; }
+  .col-units { width: 70px; }
+  .col-cost  { width: 90px; }
+  .col-life  { width: 70px; }
+  .col-month { width: 88px; }
+
+  input[type=text], input[type=number], select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    padding: 6px 8px;
+    outline: none;
+    transition: border-color 0.15s;
+    appearance: none;
+  }
+
+  input:focus, select:focus { border-color: var(--accent); }
+  select option { background: #1a1a2e; }
+
+  /* month-column group header */
+  .group-header {
+    background: #0f0f18;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    color: var(--accent2);
+    text-align: center;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* ── Results ── */
+  .results-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 32px;
+  }
+
+  .results-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    margin-bottom: 20px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.75rem;
+  }
+
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .metric {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .metric-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 8px; }
+
+  .metric-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #fff;
+  }
+
+  .metric-sub { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+
+  .table-wrap { overflow-x: auto; }
+
+  table.out { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+
+  table.out thead th {
+    text-align: right;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  table.out thead th.left { text-align: left; }
+
+  table.out tbody tr { border-bottom: 1px solid #1a1a24; transition: background 0.15s; }
+  table.out tbody tr:hover { background: #16161f; }
+  table.out tbody td { padding: 9px 10px; white-space: nowrap; text-align: right; }
+  table.out tbody td.left { text-align: left; }
+
+  .note {
+    margin-top: 20px;
+    padding: 14px 18px;
+    background: rgba(91,106,245,0.07);
+    border-left: 3px solid var(--accent2);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>CapEx Depreciation Model</h1>
+  <p class="subtitle">Straight-line monthly schedule</p>
+
+  <!-- Lag Setting -->
+  <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
+    <label for="lag-input" style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);white-space:nowrap;">Depreciation Lag (months)</label>
+    <input type="number" id="lag-input" value="0" min="0" max="12" step="1"
+      style="width:80px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Mono',monospace;font-size:0.88rem;padding:8px 10px;outline:none;">
+    <span style="font-size:0.72rem;color:var(--muted);">e.g. lag = 1 → assets purchased in Oct start depreciating in Nov</span>
+  </div>
+
+  <!-- Input Table -->
+  <div class="input-card">
+    <div class="section-title">Asset Inputs</div>
+    <table class="input-table" id="input-table">
+      <thead id="input-thead"></thead>
+      <tbody id="input-tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- Summary -->
+  <div class="results-card">
+    <div class="results-title">Summary</div>
+    <div class="summary-row">
+      <div class="metric">
+        <div class="metric-label">Total CapEx</div>
+        <div class="metric-value" id="s-capex">—</div>
+        <div class="metric-sub">at cost</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Q4 2025 Depr.</div>
+        <div class="metric-value" id="s-q4">—</div>
+        <div class="metric-sub">Sep – Dec 2025</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">FY 2026 Depr.</div>
+        <div class="metric-value" id="s-fy26">—</div>
+        <div class="metric-sub">Jan – Dec 2026</div>
+      </div>
+    </div>
+
+    <div class="results-title">Breakdown by Asset</div>
+    <div class="table-wrap">
+      <table class="out">
+        <thead>
+          <tr>
+            <th class="left">Asset</th>
+            <th class="left">Purchase Month</th>
+            <th>Units</th>
+            <th>Total Cost</th>
+            <th>Useful Life</th>
+            <th>Monthly Depr.</th>
+            <th>Annual Depr.</th>
+          </tr>
+        </thead>
+        <tbody id="breakdown-body"></tbody>
+      </table>
+    </div>
+    <div class="note" id="nbv-note">Enter asset details above to see results.</div>
+  </div>
+
+  <!-- Monthly Schedule -->
+  <div class="results-card" style="padding:28px 20px;">
+    <div class="results-title">Monthly Depreciation Schedule · Sep 2025 – Dec 2026</div>
+    <div class="table-wrap">
+      <table class="out" id="schedule-table" style="min-width:900px;"></table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const N = 10; // number of asset rows
+
+  const SCHEDULE_MONTHS = [
+    {label:'Sep 25', y:2025, m:9},  {label:'Oct 25',  y:2025, m:10},
+    {label:'Nov 25', y:2025, m:11}, {label:'Dec 25',  y:2025, m:12},
+    {label:'Jan 26', y:2026, m:1},  {label:'Feb 26',  y:2026, m:2},
+    {label:'Mar 26', y:2026, m:3},  {label:'Apr 26',  y:2026, m:4},
+    {label:'May 26', y:2026, m:5},  {label:'Jun 26',  y:2026, m:6},
+    {label:'Jul 26', y:2026, m:7},  {label:'Aug 26',  y:2026, m:8},
+    {label:'Sep 26', y:2026, m:9},  {label:'Oct 26',  y:2026, m:10},
+    {label:'Nov 26', y:2026, m:11}, {label:'Dec 26',  y:2026, m:12},
+  ];
+
+  const MONTH_OPTS = SCHEDULE_MONTHS.map(s => {
+    const fullLabel = s.label.replace(' 25',' 2025').replace(' 26',' 2026');
+    return `<option value="${s.y}-${String(s.m).padStart(2,'0')}">${fullLabel}</option>`;
+  }).join('');
+
+  // ── Build input table ──
+  // Header: fixed cols + one col per schedule month
+  const thead = document.getElementById('input-thead');
+  thead.innerHTML = `
+    <tr>
+      <th class="left col-name" rowspan="2">Asset Name</th>
+      <th class="col-cost" rowspan="2">Cost / Unit ($)</th>
+      <th class="col-life" rowspan="2">Life (Yrs)</th>
+      <th colspan="${SCHEDULE_MONTHS.length}" style="text-align:center;font-size:0.62rem;color:var(--accent2);letter-spacing:0.08em;padding:5px 0;border-bottom:1px solid var(--border);"># Units Purchased by Month</th>
+    </tr>
+    <tr>
+      ${SCHEDULE_MONTHS.map(sm => `<th class="col-month">${sm.label}</th>`).join('')}
+    </tr>`;
+
+  // Body: one row per asset
+  const tbody = document.getElementById('input-tbody');
+  for (let i = 0; i < N; i++) {
+    const monthCells = SCHEDULE_MONTHS.map((sm, mi) => {
+      const val = `${sm.y}-${String(sm.m).padStart(2,'0')}`;
+      // Each cell is a checkbox: did this asset have units purchased in this month?
+      // Actually: a number input for units purchased in that specific month
+      return `<td class="col-month"><input type="number" id="units-${i}-${mi}" min="0" placeholder="—" style="text-align:center;"></td>`;
+    }).join('');
+
+    tbody.innerHTML += `
+      <tr>
+        <td><input type="text"   id="name-${i}"  placeholder="Asset ${i+1}"></td>
+        <td><input type="number" id="cpu-${i}"   min="0" placeholder="0" style="text-align:right;"></td>
+        <td><input type="number" id="life-${i}"  min="1" max="20" step="0.5" placeholder="—" style="text-align:center;"></td>
+        ${monthCells}
+      </tr>`;
+  }
+
+  // Wire listeners
+  document.getElementById('input-table').addEventListener('input', calculate);
+  document.getElementById('lag-input').addEventListener('input', calculate);
+
+  function fmt(n) {
+    if (n === '—' || n === undefined || n === null) return '—';
+    if (typeof n === 'string') return n;
+    if (isNaN(n) || !isFinite(n)) return '—';
+    return '$' + Math.round(n).toLocaleString();
+  }
+
+  function calculate() {
+    const lag = parseInt(document.getElementById('lag-input').value) || 0;
+
+    // Helper: advance a {y,m} by `months` months, return key YYYYMM
+    function addMonths(y, m, n) {
+      const d = new Date(y, m - 1 + n);
+      return d.getFullYear() * 100 + (d.getMonth() + 1);
+    }
+    // Each asset row × each month = a separate "tranche"
+    // Collect all tranches
+    const tranches = [];
+    for (let i = 0; i < N; i++) {
+      const name    = document.getElementById(`name-${i}`).value.trim() || `Asset ${i+1}`;
+      const costPer = parseFloat(document.getElementById(`cpu-${i}`).value) || 0;
+      const life    = parseFloat(document.getElementById(`life-${i}`).value) || 1;
+
+      SCHEDULE_MONTHS.forEach((sm, mi) => {
+        const units = parseFloat(document.getElementById(`units-${i}-${mi}`).value) || 0;
+        if (units === 0 || costPer === 0) return;
+        const total   = units * costPer;
+        const monthly = total / life / 12;
+        const startKey = addMonths(sm.y, sm.m, lag);
+        tranches.push({ name, units, costPer, life, total, monthly, startKey, startLabel: sm.label, rowIdx: i, monthIdx: mi });
+      });
+    }
+
+    // Group tranches by asset name for display
+    const activeAssets = tranches;
+    const totalCapex   = tranches.reduce((s,t) => s + t.total, 0);
+
+    // Pre-compute monthly depreciation: track NBV per tranche
+    const nbvs = tranches.map(t => t.total);
+    const monthlyData = SCHEDULE_MONTHS.map(sm => {
+      const smKey = sm.y * 100 + sm.m;
+      const deprByTranche = tranches.map((t, ti) => {
+        if (smKey < t.startKey) return 0;
+        const d = nbvs[ti] > 0 ? Math.min(t.monthly, nbvs[ti]) : 0;
+        nbvs[ti] -= d;
+        return d;
+      });
+      const totalDepr = deprByTranche.reduce((s,d) => s+d, 0);
+      return { sm, smKey, deprByTranche, totalDepr, nbvSnap: [...nbvs] };
+    });
+
+    const q4     = monthlyData.slice(0, 4);
+    const fy26   = monthlyData.slice(4);
+    const sumArr = (arr, fn) => arr.reduce((s,d) => s + fn(d), 0);
+    const grandTotal = sumArr(monthlyData, d => d.totalDepr);
+    const q4Total    = sumArr(q4,           d => d.totalDepr);
+    const fy26Total  = sumArr(fy26,          d => d.totalDepr);
+
+    // Summary
+    document.getElementById('s-capex').textContent = totalCapex  ? fmt(totalCapex)  : '—';
+    document.getElementById('s-q4').textContent    = q4Total     ? fmt(q4Total)     : '—';
+    document.getElementById('s-fy26').textContent  = fy26Total   ? fmt(fy26Total)   : '—';
+
+    // Breakdown table — one row per tranche
+    let breakdownRows = '';
+    tranches.forEach(t => {
+      breakdownRows += `
+        <tr>
+          <td class="left">${t.name}</td>
+          <td class="left" style="color:var(--muted)">${t.startLabel.replace(' 25',' 2025').replace(' 26',' 2026')}</td>
+          <td>${t.units}</td>
+          <td>${fmt(t.total)}</td>
+          <td>${t.life}y</td>
+          <td>${fmt(t.monthly)}</td>
+          <td>${fmt(t.monthly * 12)}</td>
+        </tr>`;
+    });
+    if (tranches.length > 1) {
+      breakdownRows += `
+        <tr style="border-top:1px solid var(--accent2);">
+          <td class="left" colspan="3" style="color:#fff;font-weight:600;">Total</td>
+          <td style="color:#fff;font-weight:600;">${fmt(totalCapex)}</td>
+          <td></td>
+          <td style="color:#fff;font-weight:600;">${fmt(tranches.reduce((s,t)=>s+t.monthly,0))}</td>
+          <td style="color:#fff;font-weight:600;">${fmt(tranches.reduce((s,t)=>s+t.monthly*12,0))}</td>
+        </tr>`;
+    }
+    document.getElementById('breakdown-body').innerHTML = breakdownRows ||
+      `<tr><td colspan="7" style="color:var(--muted);padding:16px 10px;">Enter asset details in the table above.</td></tr>`;
+
+    // Note
+    if (totalCapex) {
+      const annualTotal = tranches.reduce((s,t) => s + t.monthly*12, 0);
+      const blended = (annualTotal / totalCapex * 100).toFixed(1);
+      document.getElementById('nbv-note').innerHTML =
+        `Blended depreciation rate: <strong style="color:var(--text)">${blended}%/year</strong> on total CapEx of ${fmt(totalCapex)}.`;
+    } else {
+      document.getElementById('nbv-note').textContent = 'Enter asset details above to see results.';
+    }
+
+    // ── Horizontal schedule table ──
+    const ydiv = 'border-right:2px solid var(--accent2);';
+    const thC  = (txt, extra='') => `<th style="text-align:right;padding:7px 9px;white-space:nowrap;${extra}">${txt}</th>`;
+    const tdC  = (val, color='inherit', extra='') =>
+      `<td style="text-align:right;padding:7px 9px;white-space:nowrap;color:${color};${extra}">${typeof val === 'number' && val === 0 ? '<span style="color:var(--muted)">—</span>' : fmt(val)}</td>`;
+    const lblC = (txt, color='var(--muted)', bold=false) =>
+      `<td class="left" style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.07em;color:${color};` +
+      `padding:7px 14px;white-space:nowrap;position:sticky;left:0;background:var(--surface);z-index:1;` +
+      `${bold?'font-weight:700;font-family:Syne,sans-serif;font-size:0.7rem;':''}">${txt}</td>`;
+    const sepRow = txt =>
+      `<tr style="background:#0f0f18;"><td colspan="100" style="padding:5px 14px;font-size:0.6rem;` +
+      `text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);">${txt}</td></tr>`;
+
+    // Aggregate depr per asset name per month (combine tranches with same name)
+    // For output rows, group by asset row index
+    const assetRows = [];
+    for (let i = 0; i < N; i++) {
+      const name    = document.getElementById(`name-${i}`).value.trim() || `Asset ${i+1}`;
+      const myTranches = tranches.filter(t => t.rowIdx === i);
+      if (myTranches.length === 0) continue;
+      const deprPerMonth = monthlyData.map(d =>
+        myTranches.reduce((s, t, _) => {
+          const ti = tranches.indexOf(t);
+          return s + d.deprByTranche[ti];
+        }, 0)
+      );
+      const nbvPerMonth = monthlyData.map(d =>
+        myTranches.reduce((s, t) => {
+          const ti = tranches.indexOf(t);
+          return s + d.nbvSnap[ti];
+        }, 0)
+      );
+      assetRows.push({ name, deprPerMonth, nbvPerMonth });
+    }
+
+    // Header
+    let header = `<tr><th class="left" style="position:sticky;left:0;background:var(--surface);z-index:2;padding:7px 14px;min-width:160px;"></th>`;
+    SCHEDULE_MONTHS.forEach((sm, i) => { header += thC(sm.label, `font-size:0.65rem;${i===3?ydiv:''}`); });
+    header += thC("Q4'25", 'color:var(--accent2);border-left:1px solid var(--border);');
+    header += thC("FY'26", 'color:var(--accent2);border-left:1px solid var(--border);');
+    header += thC('Total', 'color:#fff;border-left:2px solid var(--accent);');
+    header += '</tr>';
+
+    function buildRow(labelTxt, labelColor, values, q4Tot, fy26Tot, grandTot, valueColor, bold=false) {
+      let row = `<tr style="border-bottom:1px solid #1a1a24;">`;
+      row += lblC(labelTxt, labelColor, bold);
+      values.forEach((v, i) => { row += tdC(v, valueColor, i===3?ydiv:''); });
+      row += tdC(q4Tot,    valueColor, 'border-left:1px solid var(--border);');
+      row += tdC(fy26Tot,  valueColor, 'border-left:1px solid var(--border);');
+      row += tdC(grandTot, valueColor, 'border-left:2px solid var(--accent);font-weight:600;');
+      row += '</tr>';
+      return row;
+    }
+
+    // Depr rows per asset
+    let deprRows = '';
+    assetRows.forEach(a => {
+      const q4s   = a.deprPerMonth.slice(0,4).reduce((s,v)=>s+v,0);
+      const fy26s = a.deprPerMonth.slice(4).reduce((s,v)=>s+v,0);
+      const grand = a.deprPerMonth.reduce((s,v)=>s+v,0);
+      deprRows += buildRow(`${a.name} Depr.`, 'var(--text)', a.deprPerMonth, q4s, fy26s, grand, 'var(--text)');
+    });
+
+    // Total depr row
+    const totDeprByMonth = monthlyData.map(d => d.totalDepr);
+    let totalDeprRow = `<tr style="border-top:1px solid var(--accent2);border-bottom:2px solid var(--border);background:#10101a;">`;
+    totalDeprRow += lblC('Total Depr.', '#fff', true);
+    totDeprByMonth.forEach((v,i) => { totalDeprRow += tdC(v, '#fff', i===3?ydiv:''); });
+    totalDeprRow += tdC(q4Total,    '#fff', 'border-left:1px solid var(--border);');
+    totalDeprRow += tdC(fy26Total,  '#fff', 'border-left:1px solid var(--border);');
+    totalDeprRow += tdC(grandTotal, '#fff', 'border-left:2px solid var(--accent);font-weight:700;');
+    totalDeprRow += '</tr>';
+
+    // NBV rows per asset
+    let nbvRows = '';
+    assetRows.forEach(a => {
+      nbvRows += buildRow(`${a.name} NBV`, 'var(--muted)', a.nbvPerMonth, '—', '—', '—', 'var(--muted)');
+    });
+
+    // Total NBV row
+    const totNBVByMonth = monthlyData.map(d => d.nbvSnap.reduce((s,v)=>s+v,0));
+    let totalNBVRow = `<tr style="border-bottom:1px solid var(--border);">`;
+    totalNBVRow += lblC('Total NBV', 'var(--text)', true);
+    totNBVByMonth.forEach((v,i) => { totalNBVRow += tdC(v, 'var(--text)', i===3?ydiv:''); });
+    totalNBVRow += `<td colspan="3"></td></tr>`;
+
+    const emptyMsg = `<tr><td colspan="100" style="color:var(--muted);padding:12px 14px;font-size:0.75rem;">Enter asset details in the input table above.</td></tr>`;
+
+    document.getElementById('schedule-table').innerHTML = `
+      <thead style="border-bottom:2px solid var(--border);">${header}</thead>
+      <tbody>
+        ${sepRow('Depreciation Expense')}
+        ${assetRows.length ? deprRows + totalDeprRow : emptyMsg}
+        ${sepRow('Net Book Value (end of month)')}
+        ${assetRows.length ? nbvRows + totalNBVRow : emptyMsg}
+      </tbody>`;
+  }
+
+  calculate();
+</script>
+</body>
+</html>
